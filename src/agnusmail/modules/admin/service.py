@@ -48,6 +48,7 @@ CREDENTIALS = frozenset(
         "s3_credentials",
         "gateway_signing_key",
         "outbound_queue_key",
+        "role_key",
         "dkim_key",
         "tls_certificates",
     }

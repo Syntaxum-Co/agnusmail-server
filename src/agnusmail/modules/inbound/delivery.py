@@ -48,6 +48,7 @@ from agnusmail.modules.quotas.policy import QuotaPolicy
 from agnusmail.modules.quotas.usage import add_usage
 from agnusmail.modules.recovery.migration import completed_migrations
 from agnusmail.modules.recovery.models import RecoveryKey
+from agnusmail.modules.roles.keys import OperatorKey
 
 log = get_logger(__name__)
 
@@ -60,9 +61,17 @@ class GatewayContext:
     max_message_bytes: int  # limit on the stored SEIPDv2 body
     signing_key: GatewaySigningKey  # signs every message it encrypts (spec §9)
     quota: QuotaPolicy | None = None  # suspended or full mailboxes get 452
+    # Public certificate the role mailboxes (abuse@, legal@…) are encrypted to (§9.5).
+    # None: role mailboxes are not served and those addresses stay unknown (550).
+    operator_key: OperatorKey | None = None
 
     @classmethod
-    def from_settings(cls, settings: Settings, signing_key: GatewaySigningKey) -> "GatewayContext":
+    def from_settings(
+        cls,
+        settings: Settings,
+        signing_key: GatewaySigningKey,
+        operator_key: OperatorKey | None = None,
+    ) -> "GatewayContext":
         return cls(
             mail_domain=settings.mail_domain,
             service=settings.siwe_domain,
@@ -70,6 +79,7 @@ class GatewayContext:
             max_message_bytes=settings.max_message_bytes,
             signing_key=signing_key,
             quota=extensions.from_settings(settings).quota_policy(settings),
+            operator_key=operator_key,
         )
 
 

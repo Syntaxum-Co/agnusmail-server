@@ -129,6 +129,10 @@ fingerprints, times, sizes and delivery state. See [THREAT_MODEL.md](THREAT_MODE
   swap; its own narrow database role; antispam (Rspamd) runs before encryption and keeps
   nothing; nothing in clear is ever written. Proven by
   `tests/integration/test_inbound_no_plaintext.py` and `scripts/inbound-no-persistence.sh`.
+- Operator role mailboxes (`abuse@`, `legal@`…, spec §9.5): encrypted on arrival to the
+  operator key, whose secret part never reaches the server. The gateway only inserts
+  them; no role can change or delete them. The route is fixed in code to six names on
+  the service domain, so it can never take a user's mail.
 - Outbound service: the same process hardening; it checks `From` after decrypting (nobody
   sends as another address), connects only to public addresses on port 25 (an MX pointing
   at an internal network is refused) and signs with DKIM. Per-account sending limits fail

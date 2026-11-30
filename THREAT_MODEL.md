@@ -52,6 +52,13 @@ design does **not** protect against; read section 3 before relying on it.
   key, which decrypts it **in memory** to send it: whoever controls that process live, or
   steals the queue key, reads external mail still in the queue. TLS to the recipient's
   server is opportunistic (MTA-STS/DANE are not implemented yet).
+- **Operator role mailboxes are not E2EE** (spec §9.5): mail to `abuse@`, `legal@`,
+  `contact@`, `postmaster@`, `security@` and `privacy@` of the service is encrypted on
+  arrival to the operator key, whose secret part lives on the operator's machine, not on
+  the server. Whoever holds that key reads all of it, legal requests about users
+  included. Whoever controls the server's configuration can point the gateway at another
+  certificate and read **future** role mail (never users' mail: the route is fixed in
+  code to those six names on the service domain).
 - **Secure portal:** anyone with the link and the password can read and reply (the replier's
   identity is not verified); the server delivers the portal's code to the browser and
   could deliver malicious code; password strength is the client's responsibility.

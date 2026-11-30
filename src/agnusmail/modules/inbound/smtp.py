@@ -9,6 +9,9 @@
   ``250`` only after the ciphertext is committed. Any failure, including the
   scanner, is a temporary ``451``: nothing was written, the sending server retries.
 - The message is never logged, written to disk, or kept after the reply.
+- Operator role mailboxes (``abuse@``, ``legal@``…, §9.5): accepted only when an operator
+  key is configured (else ``550``, as any unknown address); an expired key → ``450``.
+  Their copy is encrypted to the operator key instead of a user's keys.
 
 Connections (step 7.4): STARTTLS offered (TLS 1.2+; never required — RFC 3207 §4 for a
 public MX), an idle timeout, a hard cap on each connection's lifetime (slow senders reset
@@ -62,6 +65,8 @@ from agnusmail.modules.inbound.delivery import (
     header_safe,
     resolve_recipient,
 )
+from agnusmail.modules.roles.delivery import deliver_to_roles, split_recipients
+from agnusmail.modules.roles.rules import role_of
 
 log = get_logger(__name__)
 
@@ -163,8 +168,19 @@ class InboundHandler:
 
     # --- RCPT ---------------------------------------------------------------------------
 
+    def _role_status(self, now: datetime) -> str:
+        key = self.ctx.operator_key
+        if key is None:  # role mailboxes not served here
+            return UNKNOWN_RECIPIENT
+        if not key.usable(now):
+            log.error("inbound_role_key_expired", role_key_fingerprint=key.fingerprint)
+            return NO_KEYS_YET
+        return OK_RECIPIENT
+
     def _recipient_status(self, address: str) -> str:
         now = datetime.now(UTC)
+        if role_of(address, self.ctx.mail_domain) is not None:
+            return self._role_status(now)
         with self.factory() as session:
             user = resolve_recipient(session, address, self.ctx)
             if user is None:
@@ -229,8 +245,14 @@ class InboundHandler:
         return Verdict(tuple(fields), result.remove_headers)
 
     def _deliver(self, arrival: Arrival, recipients: list[str]) -> int:
-        with self.factory() as session, session.begin():
-            return len(deliver(session, recipients, arrival, self.ctx, datetime.now(UTC)))
+        users, roles = split_recipients(recipients, self.ctx.mail_domain)
+        now = datetime.now(UTC)
+        with self.factory() as session, session.begin():  # all recipients or none
+            delivered = deliver(session, users, arrival, self.ctx, now)
+            stored = deliver_to_roles(session, roles, arrival, self.ctx, now)
+        if stored:
+            log.info("inbound_role_delivered", mailboxes=sorted(roles))
+        return len(delivered) + len(stored)
 
     async def handle_DATA(  # noqa: N802 (aiosmtpd hook name)
         self, server: SMTP, session: SmtpSession, envelope: Envelope

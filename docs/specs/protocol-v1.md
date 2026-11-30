@@ -573,6 +573,37 @@ to be invented.
 - **Load** (`tests/integration/test_inbound_load.py`): 20 KiB messages on 12 simultaneous
   connections, none lost or duplicated (`AGNUSMAIL_LOAD_MESSAGES` for larger runs).
 
+### 9.5 Operator role mailboxes — not end-to-end encrypted
+
+The role mailboxes belong to the **operator** of the service, not to any user, and are
+**not end-to-end encrypted**: the operator reads them. The service's terms and privacy
+policy must say so.
+
+- **Which:** `abuse`, `legal`, `contact`, `postmaster`, `security` and `privacy`, exactly
+  `<name>@<mail_domain>` (letters in any case). Never a subdomain, a tagged or folded form
+  (`abuse+x@`, `a.buse@`), or a user's custom domain: `abuse@company.example` on a domain
+  a user verified is that user's address and is E2EE for them. Every name is reserved in
+  the address registry, so no account holds one. The list is fixed in code
+  (`modules/roles/rules.py`), not configurable: a setting that could route other
+  addresses here would be a way to read users' mail.
+- **Operator key:** a v6 certificate following the device profile (§3.1), generated on
+  the operator's machine (`python -m agnusmail.apps.role_key generate <secret> <cert>`).
+  Only the public certificate reaches the server (`AGNUSMAIL_INBOUND_ROLE_KEY_FILE`;
+  secret-key material is refused). The gateway publishes it in `role_keys` (kept forever)
+  when it starts; an invalid or expired certificate stops it from starting. Without one,
+  the role addresses are unknown (`550`), as any other. A certificate that expires while
+  the gateway runs answers `450` at `RCPT`: the sender retries.
+- **Arrival:** the same path as §9 — antispam, `Authentication-Results`, the gateway's
+  signature — then encryption to the operator key **only**, never to a user's keys. One
+  copy per role mailbox (`legal@` twice in one envelope is one copy). Stored in
+  `role_messages` as `pkesk` (one v6 PKESK to the operator key's encryption subkey) and
+  `body` (SEIPDv2): `pkesk || body` is the OpenPGP message. The server cannot open it.
+- **Atomicity:** users' copies and role copies of one transaction are stored together or
+  not at all (`451`, the sender retries).
+- **Retention:** `retain_until` is set on arrival: `legal` five years; `abuse`,
+  `postmaster`, `security` one year; `contact`, `privacy` 180 days.
+- §9.4 applies unchanged: nothing in clear persists, proven with role recipients too.
+
 ## 10. Conventional outbound SMTP — not end-to-end encrypted
 
 - The client decrypts locally and sends the ready content to the outbound service, over

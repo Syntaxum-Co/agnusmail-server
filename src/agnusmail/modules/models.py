@@ -21,6 +21,7 @@ from agnusmail.modules.passkeys import models as passkey_models
 from agnusmail.modules.portal import models as portal_models
 from agnusmail.modules.quotas import models as quota_models
 from agnusmail.modules.recovery import models as recovery_models
+from agnusmail.modules.roles import models as role_models
 
 __all__ = [
     "abuse_models",
@@ -41,4 +42,5 @@ __all__ = [
     "portal_models",
     "quota_models",
     "recovery_models",
+    "role_models",
 ]

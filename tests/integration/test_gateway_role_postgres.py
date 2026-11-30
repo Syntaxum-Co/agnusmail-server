@@ -30,6 +30,12 @@ from agnusmail.modules.inbound.delivery import (
     deliver,
     register_gateway_key,
 )
+from agnusmail.modules.roles.delivery import deliver_to_roles
+from agnusmail.modules.roles.keys import (
+    generate_operator_key,
+    load_operator_certificate,
+    register_operator_key,
+)
 from tests.integration.test_messages_postgres import live_person
 
 pytestmark = pytest.mark.integration
@@ -89,11 +95,16 @@ def test_gateway_role_delivers_and_nothing_else(
             esmtp=True,
             received_at=datetime.now(UTC),
         )
+        operator = load_operator_certificate(generate_operator_key()[1], now=datetime.now(UTC))
         with factory() as session, session.begin():  # as the gateway process does
             register_gateway_key(session, key)
-            ctx = GatewayContext.from_settings(settings_env, key)
+            register_operator_key(session, operator)
+            ctx = GatewayContext.from_settings(settings_env, key, operator)
             address = f"{name}@{settings_env.mail_domain}"
             [message] = deliver(session, [address], arrival, ctx, datetime.now(UTC))
+            roles = {"abuse": f"abuse@{settings_env.mail_domain}"}
+            [role_message] = deliver_to_roles(session, roles, arrival, ctx, datetime.now(UTC))
+            assert role_message.mailbox == "abuse"
         inbox = alice.client.get("/v1/messages", params={"folder": "inbox"}).json()["items"]
         assert inbox[0]["id"] == str(message.id)
     finally:
@@ -107,6 +118,9 @@ def test_gateway_role_delivers_and_nothing_else(
         "UPDATE users SET status = status",
         "DELETE FROM gateway_keys",
         "UPDATE mail_addresses SET status = status",
+        "SELECT body FROM role_messages LIMIT 1",  # nor operator role mail
+        "DELETE FROM role_messages",
+        "DELETE FROM role_keys",
     ]
     for statement in forbidden:
         with pytest.raises(DBAPIError, match="permission denied"), gateway.begin() as connection:

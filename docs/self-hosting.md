@@ -67,6 +67,16 @@ python -m agnusmail.apps.smtp_outbound generate-key /keys/outbound-queue-key.pgp
 python -m agnusmail.apps.smtp_outbound generate-dkim-key /keys/outbound-dkim.pem
 ```
 
+Optional, for the operator role mailboxes (`abuse@`, `legal@`, `contact@`, `postmaster@`,
+`security@`, `privacy@`; spec §9.5): create the operator key **on the machine that will
+read them, not on the server**, and give the server only the certificate
+(`AGNUSMAIL_INBOUND_ROLE_KEY_FILE`). Keep the secret key backed up: without it that mail
+cannot be read.
+
+```sh
+python -m agnusmail.apps.role_key generate operator-role.key operator-role.cert
+```
+
 The inbound gateway also needs a TLS certificate and key for its MX name (a certificate
 from a public CA, or self-signed for opportunistic STARTTLS).
 

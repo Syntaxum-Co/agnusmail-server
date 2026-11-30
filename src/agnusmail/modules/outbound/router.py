@@ -187,7 +187,10 @@ async def submit(
     settings: Settings = request.app.state.settings
     owner = uuid.UUID(session.session.user_id)
     recipients = service.parse_recipients(
-        list(payload.recipients), settings.mail_domain, settings.outbound_max_recipients
+        list(payload.recipients),
+        settings.mail_domain,
+        settings.outbound_max_recipients,
+        allow_roles=True,  # abuse@, legal@… of this service: not E2EE (spec §9.5)
     )
     await consume_sending_quota(request, owner, len(recipients))
     await per_domain_limit(request, owner, recipients)

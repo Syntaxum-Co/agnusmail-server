@@ -69,10 +69,15 @@ RUNTIME_TABLE_PRIVILEGES: dict[str, tuple[str, ...]] = {
     "audit_event_types": ("SELECT",),  # changed only by migrations
     "abuse_reports": ("SELECT", "INSERT"),  # metadata only, never changed
     "account_restrictions": ("SELECT", "INSERT", "UPDATE"),
+    # Operator role mailboxes (spec §9.5): written by the gateway; the API serves the
+    # ciphertext to the operator's reader and records its acknowledgement; the worker
+    # purges at retain_until.
+    "role_keys": ("SELECT",),
+    "role_messages": ("SELECT", "UPDATE", "DELETE"),
 }
 # The inbound gateway (spec §9) resolves recipients, re-checks wallet attestations and
-# writes ciphertext. It reads no message, mailbox, audit, session or job data and
-# changes no existing row.
+# writes ciphertext (also for the operator role mailboxes, §9.5). It reads no message,
+# mailbox, audit, session or job data and changes no existing row.
 GATEWAY_TABLE_PRIVILEGES: dict[str, tuple[str, ...]] = {
     "users": ("SELECT",),
     "mail_addresses": ("SELECT",),
@@ -86,6 +91,8 @@ GATEWAY_TABLE_PRIVILEGES: dict[str, tuple[str, ...]] = {
     "mailbox_entries": ("INSERT",),
     "account_usage": ("SELECT", "INSERT", "UPDATE"),  # counts what it delivers
     "gateway_keys": ("SELECT", "INSERT"),
+    "role_keys": ("SELECT", "INSERT"),  # publishes the operator certificate it was given
+    "role_messages": ("INSERT",),  # operator role mailboxes: ciphertext only
 }
 DEFAULT_GATEWAY_ROLE = "agnusmail_gateway"
 # The outbound service (spec §10) reads and settles its queue and publishes its queue

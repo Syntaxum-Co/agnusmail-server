@@ -29,6 +29,12 @@ from agnusmail.modules.inbound import delivery
 from agnusmail.modules.inbound.antispam import RspamdScanner
 from agnusmail.modules.inbound.delivery import GatewayContext, register_gateway_key
 from agnusmail.modules.inbound.smtp import InboundHandler
+from agnusmail.modules.roles import delivery as role_delivery
+from agnusmail.modules.roles.keys import (
+    generate_operator_key,
+    load_operator_certificate,
+    register_operator_key,
+)
 from tests.integration.test_messages_postgres import live_person
 from tests.unit.test_inbound import Gateway
 
@@ -111,13 +117,15 @@ def test_nothing_in_clear_after_delivery_failure_or_refusal(
     factory = sessionmaker(bind=engine, expire_on_commit=False)
     alice = live_person(settings_env, factory)
     key = load_gateway_key(generate_gateway_key(), now=datetime.now(UTC))
+    operator = load_operator_certificate(generate_operator_key()[1], now=datetime.now(UTC))
     with factory() as session, session.begin():
         register_gateway_key(session, key)
+        register_operator_key(session, operator)
     redis_client = redis.asyncio.Redis.from_url(settings_env.redis_url)
     scanner = RspamdScanner(RSPAMD_URL, 60) if RSPAMD_URL else None
     handler = InboundHandler(
         factory,
-        GatewayContext.from_settings(settings_env, key),
+        GatewayContext.from_settings(settings_env, key, operator),
         settings_env,
         scanner,
         RateLimiter(redis_client),
@@ -139,6 +147,7 @@ def test_nothing_in_clear_after_delivery_failure_or_refusal(
                 client.ehlo("mx.example.org")
                 client.mail(f"{marker}@example.org")
                 client.rcpt(address)
+                client.rcpt(f"abuse@{settings_env.mail_domain}")  # operator role mailbox
                 code, _ = client.data(message)
             return code
 
@@ -148,6 +157,7 @@ def test_nothing_in_clear_after_delivery_failure_or_refusal(
             raise RuntimeError(marker)  # the failure itself quotes the content
 
         monkeypatch.setattr(delivery, "encrypt_to_certificates", broken)
+        monkeypatch.setattr(role_delivery, "encrypt_to_certificates", broken)
         assert send() in (451, 550)
     finally:
         close_on_gateway_loop(gateway, redis_client)
@@ -156,6 +166,7 @@ def test_nothing_in_clear_after_delivery_failure_or_refusal(
 
     # The searches work: they find what is stored on purpose (controls).
     assert "mail_addresses (text)" in found_in_database(engine, name)
+    assert "role_keys (text)" in found_in_database(engine, operator.fingerprint)
     assert found_in_redis(settings_env.redis_url, "inbound:messages:127.0.0.1")
     # ...and nothing of the message, in any table or key.
     assert found_in_database(engine, marker) == []

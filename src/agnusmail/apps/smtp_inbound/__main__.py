@@ -5,6 +5,10 @@
 - ``python -m agnusmail.apps.smtp_inbound generate-key <path> [--if-missing]``: create a signing
   key file (mode 0600, never overwritten) and print its fingerprint.
 
+With ``AGNUSMAIL_INBOUND_ROLE_KEY_FILE`` (the operator key's public certificate) it also
+receives the operator role mailboxes (spec §9.5) and publishes that certificate in
+``role_keys``; an invalid or expired certificate stops it from starting.
+
 A separate process from the API. Messages stay in memory: the process is made
 non-dumpable before accepting connections (``modules/inbound/process.py``); swap must be
 off for the container (see the compose files). Runs as its own database role
@@ -44,6 +48,12 @@ from agnusmail.modules.inbound.keyfile import (
 )
 from agnusmail.modules.inbound.process import REQUIRED, harden_process
 from agnusmail.modules.inbound.smtp import InboundHandler, build_smtp, build_tls_context
+from agnusmail.modules.roles.keys import (
+    OperatorKey,
+    OperatorKeyError,
+    read_operator_certificate,
+    register_operator_key,
+)
 
 log = get_logger(__name__)
 
@@ -54,8 +64,13 @@ def build_scanner(settings: Settings) -> RspamdScanner | None:
     return RspamdScanner(settings.inbound_rspamd_url, settings.inbound_rspamd_timeout_seconds)
 
 
-async def serve(settings: Settings, factory: "sessionmaker[Session]", key: GatewayKey) -> None:
-    ctx = GatewayContext.from_settings(settings, key)
+async def serve(
+    settings: Settings,
+    factory: "sessionmaker[Session]",
+    key: GatewayKey,
+    operator_key: OperatorKey | None = None,
+) -> None:
+    ctx = GatewayContext.from_settings(settings, key, operator_key)
     redis = RedisClient(settings)
     redis.create_pool()
     rates = RateLimiter(redis.client())
@@ -77,6 +92,7 @@ async def serve(settings: Settings, factory: "sessionmaker[Session]", key: Gatew
         "inbound_smtp_listening",
         port=settings.inbound_smtp_port,
         gateway_fingerprint=key.fingerprint,
+        role_key_fingerprint=operator_key.fingerprint if operator_key else None,
     )
     await stop.wait()
     server.close()
@@ -122,6 +138,13 @@ def run() -> int:
     except (KeyFileError, ValueError) as exc:
         log.error("inbound_signing_key_invalid", error=str(exc))
         return 2
+    operator_key = None
+    if settings.inbound_role_key_file is not None:
+        try:
+            operator_key = read_operator_certificate(settings.inbound_role_key_file)
+        except OperatorKeyError as exc:
+            log.error("inbound_role_key_invalid", error=str(exc))
+            return 2
     start_metrics(settings)
     engine = create_db_engine(settings)
     try:
@@ -136,7 +159,11 @@ def run() -> int:
         with factory() as session, session.begin():
             if register_gateway_key(session, key):
                 log.info("inbound_signing_key_published", gateway_fingerprint=key.fingerprint)
-        asyncio.run(serve(settings, factory, key))
+            if operator_key is not None and register_operator_key(session, operator_key):
+                log.info(
+                    "inbound_role_key_published", role_key_fingerprint=operator_key.fingerprint
+                )
+        asyncio.run(serve(settings, factory, key, operator_key))
     finally:
         engine.dispose()
     return 0

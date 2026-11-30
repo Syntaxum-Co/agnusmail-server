@@ -134,6 +134,15 @@ class Settings(BaseSettings):
     # Gateway signing key (spec §9): binary OpenPGP secret key file, mode 0600, from the
     # secret manager. Create with ``python -m agnusmail.apps.smtp_inbound generate-key <path>``.
     inbound_signing_key_file: Path | None = None
+    # Operator role mailboxes (spec §9.5: abuse@, legal@, contact@, postmaster@, security@,
+    # privacy@ on mail_domain): the operator key's PUBLIC certificate (binary). The secret
+    # key stays on the operator's machine (``python -m agnusmail.apps.role_key generate``).
+    # Unset: those addresses are unknown (550), as before.
+    inbound_role_key_file: Path | None = None
+    # Role mail that Rspamd would reject is still accepted (marked as spam) when every
+    # recipient is a role mailbox — abuse reports quote the spam they report — but only
+    # this many such messages per client IP and hour; beyond it they are refused (550).
+    inbound_role_spam_per_ip_per_hour: int = Field(default=10, ge=0, le=1000)
     # Rspamd normal worker, internal network only: http://host:11333. Required
     # outside the local environment (the gateway refuses to start without it).
     inbound_rspamd_url: str | None = None

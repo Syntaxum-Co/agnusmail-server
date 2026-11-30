@@ -5,6 +5,21 @@ All notable changes are listed here. The project follows
 
 ## Unreleased
 
+- Add: operator role mailboxes (spec §9.5). With `AGNUSMAIL_INBOUND_ROLE_KEY_FILE` (the
+  public certificate of an operator key), the gateway accepts `abuse@`, `legal@`,
+  `contact@`, `postmaster@`, `security@` and `privacy@` on the service domain and stores
+  them encrypted to that key only (`role_messages`, with a retention date per mailbox).
+  Without it they still answer `550`. New `python -m agnusmail.apps.role_key` to create
+  the key pair on the operator's machine; `record_rotation` accepts `role_key`.
+  Migration `20261130_0029`.
+- Add: reader API for the operator role mailboxes (`/v1/roles/challenge`, `/token`,
+  `/messages`, `/messages/{id}`, `/messages/{id}/ack`; spec §9.5.1), authenticated by a
+  signature of the operator key. Daily `roles.purge` deletes role mail past its retention.
+- Add: role-only mail that Rspamd would reject is kept as spam (`spam = true`), up to
+  `AGNUSMAIL_INBOUND_ROLE_SPAM_PER_IP_PER_HOUR` per client IP; mail with any user
+  recipient is never relaxed.
+- Change: outbound submissions may address the service's role mailboxes (not E2EE);
+  every other address on the service's domain is still `RECIPIENT_INTERNAL`.
 - Add: view-once secure-portal messages (`view_seconds`, 60–3600 s). The first
   `POST /v1/portal/access` of a link opens a window of that length; after it the link
   answers 404 and, once every link was opened, the message is deleted. View-once links

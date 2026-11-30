@@ -1,6 +1,7 @@
 """Operator role mailboxes (protocol v1 §9.5): abuse@, legal@… encrypted on arrival to
 the operator key, never to a user and never in clear."""
 
+import base64
 import dataclasses
 import os
 import smtplib
@@ -12,16 +13,23 @@ from typing import Any
 
 import pysequoia
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from agnusmail.apps.role_key.__main__ import main as role_key_cli
 from agnusmail.core.config import Settings
 from agnusmail.infrastructure.openpgp import GatewayKey, generate_gateway_key, load_gateway_key
+from agnusmail.infrastructure.redis.rate_limit import RateLimiter
 from agnusmail.modules.addresses.rules import RESERVED_NAMES
-from agnusmail.modules.inbound.delivery import GatewayContext, register_gateway_key
+from agnusmail.modules.inbound.antispam import Action
+from agnusmail.modules.inbound.delivery import Arrival, GatewayContext, register_gateway_key
 from agnusmail.modules.inbound.smtp import InboundHandler
+from agnusmail.modules.jobs.handlers import REGISTRY, SCHEDULE
+from agnusmail.modules.jobs.queue import JobContext
 from agnusmail.modules.messages.models import Message
+from agnusmail.modules.outbound.service import RecipientInternalError, parse_recipients
+from agnusmail.modules.roles.delivery import deliver_to_roles
 from agnusmail.modules.roles.keys import (
     OperatorKey,
     OperatorKeyError,
@@ -30,9 +38,12 @@ from agnusmail.modules.roles.keys import (
     register_operator_key,
 )
 from agnusmail.modules.roles.models import RoleKey, RoleMessage
+from agnusmail.modules.roles.reader import statement
 from agnusmail.modules.roles.rules import RETENTION, ROLE_MAILBOXES, role_of
-from agnusmail.testing.fakes import make_app, make_session_factory, make_settings
+from agnusmail.testing.fakes import FakeAsyncRedis, make_app, make_session_factory, make_settings
+from agnusmail.testing.openpgp import DeviceKeys, new_device
 from agnusmail.testing.people import person
+from tests.unit.test_antispam import FakeScanner, verdict
 from tests.unit.test_domains import FakeDns, address, verified
 from tests.unit.test_inbound import EXTERNAL, Gateway, inbox, open_external, smtp, with_address
 from tests.unit.test_outbound import claim
@@ -346,3 +357,240 @@ def test_cli_generates_a_key_pair_and_never_overwrites(
     assert role_key_cli(["inspect", str(certificate)]) == 0
     assert fingerprint in capsys.readouterr().out
     assert role_key_cli(["inspect", str(secret)]) == 1
+
+
+# --- spam, with caution ------------------------------------------------------------------
+
+
+def spam_gateway(
+    settings: Settings,
+    factory: sessionmaker[Session],
+    signing_key: GatewayKey,
+    operator: Operator,
+    scanner: FakeScanner,
+) -> Gateway:
+    with factory() as session, session.begin():
+        register_gateway_key(session, signing_key)
+        register_operator_key(session, operator.key)
+    ctx = GatewayContext.from_settings(settings, signing_key, operator.key)
+    handler = InboundHandler(factory, ctx, settings, scanner, RateLimiter(FakeAsyncRedis()))
+    controller = Gateway(handler, settings)
+    controller.start()
+    return controller
+
+
+def test_rejected_role_only_mail_is_kept_as_spam_up_to_a_limit(
+    factory: sessionmaker[Session], signing_key: GatewayKey, operator: Operator
+) -> None:
+    settings = make_settings(mail_domain=DOMAIN, inbound_role_spam_per_ip_per_hour=2)
+    controller = spam_gateway(
+        settings, factory, signing_key, operator, FakeScanner(verdict(Action.REJECT))
+    )
+    try:
+        with smtp(controller) as client:
+            for _ in range(2):  # an abuse report quoting spam is still received
+                assert client.sendmail("x@example.org", [f"abuse@{DOMAIN}"], EXTERNAL) == {}
+            with pytest.raises(smtplib.SMTPDataError) as refused:  # then the cap applies
+                client.sendmail("x@example.org", [f"abuse@{DOMAIN}"], EXTERNAL)
+            assert refused.value.smtp_code == 550
+    finally:
+        controller.stop()
+    rows = stored(factory)
+    assert len(rows) == 2 and all(row.spam for row in rows)
+    assert b"X-Spam: Yes" in open_role(operator, signing_key, rows[0])
+
+
+def test_rejected_mail_with_a_user_recipient_is_never_relaxed(
+    app: Any, factory: sessionmaker[Session], signing_key: GatewayKey, operator: Operator
+) -> None:
+    alice = person(app)
+    to_alice = with_address(alice, "alice")
+    settings = make_settings(mail_domain=DOMAIN)
+    controller = spam_gateway(
+        settings, factory, signing_key, operator, FakeScanner(verdict(Action.REJECT))
+    )
+    try:
+        with smtp(controller) as client, pytest.raises(smtplib.SMTPDataError) as refused:
+            client.sendmail("x@example.org", [f"abuse@{DOMAIN}", to_alice], EXTERNAL)
+        assert refused.value.smtp_code == 550
+    finally:
+        controller.stop()
+    assert stored(factory) == [] and inbox(alice) == []
+
+
+def test_clean_role_mail_is_not_marked_as_spam(
+    factory: sessionmaker[Session], signing_key: GatewayKey, operator: Operator
+) -> None:
+    settings = make_settings(mail_domain=DOMAIN)
+    controller = spam_gateway(
+        settings, factory, signing_key, operator, FakeScanner(verdict(Action.ACCEPT))
+    )
+    try:
+        with smtp(controller) as client:
+            assert client.sendmail("x@example.org", [f"legal@{DOMAIN}"], EXTERNAL) == {}
+    finally:
+        controller.stop()
+    [row] = stored(factory)
+    assert row.spam is False
+
+
+# --- the operator's reader (spec §9.5.1) ---------------------------------------------------
+
+
+def store_role_message(
+    factory: sessionmaker[Session],
+    operator: Operator,
+    signing_key: GatewayKey,
+    mailbox: str = "abuse",
+    received_at: datetime | None = None,
+) -> RoleMessage:
+    arrival = Arrival(
+        content=EXTERNAL,
+        mail_from="someone@example.org",
+        helo="mx.example.org",
+        peer="192.0.2.1",
+        hostname=DOMAIN,
+        esmtp=True,
+        received_at=datetime.now(UTC),
+    )
+    ctx = GatewayContext.from_settings(make_settings(mail_domain=DOMAIN), signing_key, operator.key)
+    with factory() as session, session.begin():
+        register_gateway_key(session, signing_key)
+        register_operator_key(session, operator.key)
+        [row] = deliver_to_roles(
+            session,
+            {mailbox: f"{mailbox}@{DOMAIN}"},
+            arrival,
+            ctx,
+            received_at or datetime.now(UTC),
+        )
+    return row
+
+
+def reader_token(client: TestClient, operator: Operator, service: str) -> str:
+    nonce = client.post("/v1/roles/challenge").json()["nonce"]
+    signer = DeviceKeys(operator.tsk)
+    response = client.post(
+        "/v1/roles/token",
+        json={
+            "key_fingerprint": operator.key.fingerprint,
+            "nonce": nonce,
+            "signature": base64.b64encode(
+                signer.sign(statement(service, operator.key.fingerprint, nonce))
+            ).decode(),
+        },
+    )
+    assert response.status_code == 200, response.text
+    return str(response.json()["token"])
+
+
+def test_the_reader_lists_fetches_and_acknowledges(
+    app: Any,
+    settings: Settings,
+    factory: sessionmaker[Session],
+    operator: Operator,
+    signing_key: GatewayKey,
+) -> None:
+    older = store_role_message(
+        factory, operator, signing_key, "legal", datetime.now(UTC) - timedelta(hours=1)
+    )
+    newer = store_role_message(factory, operator, signing_key, "contact")
+    client = TestClient(app)
+    auth = {"Authorization": f"Bearer {reader_token(client, operator, settings.siwe_domain)}"}
+
+    items = client.get("/v1/roles/messages", headers=auth).json()["items"]
+    assert [i["id"] for i in items] == [str(older.id), str(newer.id)]  # oldest first
+    assert "body" not in items[0] and items[0]["mailbox"] == "legal"
+    assert items[0]["spam"] is False and items[0]["acknowledged_at"] is None
+
+    full = client.get(f"/v1/roles/messages/{older.id}", headers=auth).json()
+    row = RoleMessage(pkesk=base64.b64decode(full["pkesk"]), body=base64.b64decode(full["body"]))
+    assert open_role(operator, signing_key, row).endswith(EXTERNAL)
+
+    first = client.post(f"/v1/roles/messages/{older.id}/ack", headers=auth).json()
+    again = client.post(f"/v1/roles/messages/{older.id}/ack", headers=auth).json()
+    assert first["acknowledged_at"] and again["acknowledged_at"] == first["acknowledged_at"]
+    pending = client.get("/v1/roles/messages", headers=auth).json()["items"]
+    assert [i["id"] for i in pending] == [str(newer.id)]
+    everything = client.get(
+        "/v1/roles/messages", params={"pending": "false", "mailbox": "legal"}, headers=auth
+    ).json()["items"]
+    assert [i["id"] for i in everything] == [str(older.id)]
+    missing = client.get(f"/v1/roles/messages/{uuid.uuid4()}", headers=auth)
+    assert missing.status_code == 404
+
+
+def test_the_reader_must_prove_the_operator_key(
+    app: Any,
+    settings: Settings,
+    factory: sessionmaker[Session],
+    operator: Operator,
+    signing_key: GatewayKey,
+) -> None:
+    store_role_message(factory, operator, signing_key)
+    client = TestClient(app)
+    assert client.get("/v1/roles/messages").status_code == 401
+    bad = {"Authorization": "Bearer not-a-token"}
+    assert client.get("/v1/roles/messages", headers=bad).status_code == 401
+
+    fingerprint = operator.key.fingerprint
+
+    def attempt(signer: DeviceKeys, nonce: str, service: str = settings.siwe_domain) -> int:
+        signature = signer.sign(statement(service, fingerprint, nonce))
+        return client.post(
+            "/v1/roles/token",
+            json={
+                "key_fingerprint": fingerprint,
+                "nonce": nonce,
+                "signature": base64.b64encode(signature).decode(),
+            },
+        ).status_code
+
+    def nonce() -> str:
+        return str(client.post("/v1/roles/challenge").json()["nonce"])
+
+    impostor = new_device()
+    assert attempt(impostor, nonce()) == 401  # another key
+    assert attempt(DeviceKeys(operator.tsk), nonce(), "other.example") == 401  # other service
+    assert attempt(DeviceKeys(operator.tsk), "0" * 32) == 401  # nonce never issued
+    used = nonce()
+    assert attempt(DeviceKeys(operator.tsk), used) == 200
+    assert attempt(DeviceKeys(operator.tsk), used) == 401  # single use
+
+
+def test_a_user_session_does_not_open_role_mail(
+    app: Any, factory: sessionmaker[Session], operator: Operator, signing_key: GatewayKey
+) -> None:
+    row = store_role_message(factory, operator, signing_key)
+    alice = person(app)  # logged in, device bound: still not the operator
+    assert alice.client.get("/v1/roles/messages").status_code == 401
+    assert alice.client.get(f"/v1/roles/messages/{row.id}").status_code == 401
+
+
+def test_role_mail_is_purged_after_its_retention(
+    settings: Settings, factory: sessionmaker[Session], operator: Operator, signing_key: GatewayKey
+) -> None:
+    old = store_role_message(
+        factory, operator, signing_key, "contact", datetime.now(UTC) - timedelta(days=181)
+    )
+    kept = store_role_message(
+        factory, operator, signing_key, "legal", datetime.now(UTC) - timedelta(days=181)
+    )
+    REGISTRY.get("roles.purge").handler(JobContext(factory, settings), {})
+    with factory() as session:
+        assert session.get(RoleMessage, old.id) is None
+        assert session.get(RoleMessage, kept.id) is not None
+    assert any(p.kind == "roles.purge" for p in SCHEDULE)
+
+
+# --- Agnusmail users writing to the operator ---------------------------------------------
+
+
+def test_users_reach_role_mailboxes_through_outbound_only() -> None:
+    domain = "mail.agnusmail.localhost"
+    assert parse_recipients([f"Abuse@{domain}"], domain, 5, allow_roles=True) == [f"Abuse@{domain}"]
+    for refused in (f"alice@{domain}", f"abuse@eu.{domain}"):
+        with pytest.raises(RecipientInternalError):
+            parse_recipients([refused], domain, 5, allow_roles=True)
+    with pytest.raises(RecipientInternalError):  # the portal never sends to them
+        parse_recipients([f"abuse@{domain}"], domain, 5)

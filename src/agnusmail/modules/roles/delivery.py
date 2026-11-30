@@ -70,6 +70,7 @@ def deliver_to_roles(
             size=len(encrypted.body),
             received_at=now,
             retain_until=now + RETENTION[role],
+            spam=arrival.spam,
         )
         session.add(message)
         stored.append(message)

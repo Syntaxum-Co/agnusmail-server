@@ -65,6 +65,8 @@ from agnusmail.modules.passkeys.router import router as passkeys_router
 from agnusmail.modules.portal.router import router as portal_router
 from agnusmail.modules.quotas.router import router as usage_router
 from agnusmail.modules.recovery.router import router as recovery_router
+from agnusmail.modules.roles.reader import ReaderTokenStore
+from agnusmail.modules.roles.router import router as roles_router
 
 API_V1_PREFIX = "/v1"
 RATE_LIMIT_WARNING_INTERVAL_SECONDS = 60.0
@@ -129,6 +131,7 @@ def create_app(
     app.state.db_session_factory = session_factory
     app.state.nonce_store = NonceStore(redis)
     app.state.device_challenge_store = DeviceChallengeStore(redis)
+    app.state.role_reader_store = ReaderTokenStore(redis)
     app.state.object_storage = object_storage or build_object_storage(settings)
     app.state.passkey_challenge_store = PasskeyChallengeStore(redis)
     app.state.session_store = SessionStore(
@@ -205,6 +208,7 @@ def create_app(
     app.include_router(domains_router, prefix=API_V1_PREFIX)
     app.include_router(usage_router, prefix=API_V1_PREFIX)
     app.include_router(abuse_router, prefix=API_V1_PREFIX)
+    app.include_router(roles_router, prefix=API_V1_PREFIX)
     for router in extensions.routers():
         app.include_router(router, prefix=API_V1_PREFIX)
 

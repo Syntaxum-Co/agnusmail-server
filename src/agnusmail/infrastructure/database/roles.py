@@ -69,9 +69,11 @@ RUNTIME_TABLE_PRIVILEGES: dict[str, tuple[str, ...]] = {
     "audit_event_types": ("SELECT",),  # changed only by migrations
     "abuse_reports": ("SELECT", "INSERT"),  # metadata only, never changed
     "account_restrictions": ("SELECT", "INSERT", "UPDATE"),
-    # Operator role mailboxes (spec §9.5): written only by the gateway.
+    # Operator role mailboxes (spec §9.5): written by the gateway; the API serves the
+    # ciphertext to the operator's reader and records its acknowledgement; the worker
+    # purges at retain_until.
     "role_keys": ("SELECT",),
-    "role_messages": ("SELECT",),
+    "role_messages": ("SELECT", "UPDATE", "DELETE"),
 }
 # The inbound gateway (spec §9) resolves recipients, re-checks wallet attestations and
 # writes ciphertext (also for the operator role mailboxes, §9.5). It reads no message,

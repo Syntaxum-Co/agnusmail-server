@@ -11,7 +11,10 @@
 - The message is never logged, written to disk, or kept after the reply.
 - Operator role mailboxes (``abuse@``, ``legal@``…, §9.5): accepted only when an operator
   key is configured (else ``550``, as any unknown address); an expired key → ``450``.
-  Their copy is encrypted to the operator key instead of a user's keys.
+  Their copy is encrypted to the operator key instead of a user's keys. When every
+  recipient is a role mailbox, an antispam ``reject`` is accepted as spam instead (abuse
+  reports quote spam), up to ``inbound_role_spam_per_ip_per_hour`` per client IP; then
+  ``550`` as usual. A transaction with any user recipient is never relaxed.
 
 Connections (step 7.4): STARTTLS offered (TLS 1.2+; never required — RFC 3207 §4 for a
 public MX), an idle timeout, a hard cap on each connection's lifetime (slow senders reset
@@ -95,6 +98,8 @@ COMMAND_CALL_LIMIT = 100  # per command, per connection
 class Verdict:
     annotations: tuple[bytes, ...]
     strip: frozenset[str]
+    spam: bool = False
+    relaxed: bool = False  # a reject accepted for role mailboxes only (§9.5)
 
 
 def data_size_limit(settings: Settings) -> int:
@@ -116,6 +121,7 @@ class InboundHandler:
         self.rates = rates  # None: no limits across connections (tests, local)
         self.unknown_per_hour = settings.inbound_unknown_recipients_per_ip_per_hour
         self.messages_per_hour = settings.inbound_messages_per_ip_per_hour
+        self.role_spam_per_hour = settings.inbound_role_spam_per_ip_per_hour
         self.hostname = settings.inbound_smtp_hostname or settings.mail_domain
         self.max_recipients = settings.max_message_recipients
         self.max_unknown = settings.inbound_max_unknown_recipients
@@ -219,6 +225,11 @@ class InboundHandler:
 
     # --- DATA ---------------------------------------------------------------------------
 
+    def _roles_only(self, recipients: list[str]) -> bool:
+        return bool(recipients) and all(
+            role_of(address, self.ctx.mail_domain) is not None for address in recipients
+        )
+
     async def _scan(self, arrival: Arrival, recipients: list[str]) -> "Verdict | str":
         if self.scanner is None:
             return Verdict((), frozenset())
@@ -232,17 +243,21 @@ class InboundHandler:
         )
         result = await asyncio.to_thread(self.scanner.scan, request)
         log.info("inbound_scanned", action=result.action.value)
+        relaxed = False
         if result.action is Action.REJECT:
-            return REJECTED_AS_SPAM
+            if not (self._roles_only(recipients) and self.role_spam_per_hour > 0):
+                return REJECTED_AS_SPAM
+            relaxed = True  # counted against its own per-IP limit in _handle_data
         if result.action in (Action.SOFT_REJECT, Action.GREYLIST):
             return TRY_LATER
         # Always exactly one Authentication-Results, ours. Rspamd builds none when it ran
         # no checks (e.g. a peer in its local networks): then "none" (RFC 8601 §2.2).
         results = result.authentication_results or f"{self.hostname}; none".encode("ascii")
         fields = [b"Authentication-Results: " + results]
-        fields.append(b"X-Spam: " + (b"Yes" if result.spam else b"No"))
+        spam = result.spam or relaxed
+        fields.append(b"X-Spam: " + (b"Yes" if spam else b"No"))
         fields.append(f"X-Spam-Score: {result.score:.2f}".encode("ascii"))
-        return Verdict(tuple(fields), result.remove_headers)
+        return Verdict(tuple(fields), result.remove_headers, spam=spam, relaxed=relaxed)
 
     def _deliver(self, arrival: Arrival, recipients: list[str]) -> int:
         users, roles = split_recipients(recipients, self.ctx.mail_domain)
@@ -284,7 +299,12 @@ class InboundHandler:
             verdict = await self._scan(arrival, list(envelope.rcpt_tos))
             if isinstance(verdict, str):
                 return verdict  # refused
-            arrival = replace(arrival, annotations=verdict.annotations, strip=verdict.strip)
+            if verdict.relaxed and not await self._within("rolespam", ip, self.role_spam_per_hour):
+                log.info("inbound_role_spam_refused", reason="rate_limit")
+                return REJECTED_AS_SPAM
+            arrival = replace(
+                arrival, annotations=verdict.annotations, strip=verdict.strip, spam=verdict.spam
+            )
             count = await asyncio.to_thread(self._deliver, arrival, list(envelope.rcpt_tos))
         except ScannerUnavailableError as exc:
             log.error("inbound_scan_failed", error=str(exc))

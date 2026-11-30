@@ -128,6 +128,7 @@ browsers upload and download directly.
 | `INBOUND_SMTP_HOST` / `INBOUND_SMTP_PORT` | `127.0.0.1` / `2525` | |
 | `INBOUND_SMTP_HOSTNAME` | — | The MX name (greeting, `Received`). |
 | `INBOUND_SIGNING_KEY_FILE` | — | Created by `python -m agnusmail.apps.smtp_inbound generate-key <path>`; mode 0600. Required. |
+| `INBOUND_ROLE_SPAM_PER_IP_PER_HOUR` | `10` | Role-only mail Rspamd would reject is kept as spam up to this many per client IP and hour (abuse reports quote spam); `0` turns it off. |
 | `INBOUND_ROLE_KEY_FILE` | — | **Public** certificate of the operator key for the role mailboxes (`abuse@`, `legal@`, `contact@`, `postmaster@`, `security@`, `privacy@`; spec §9.5). Create the pair on the operator's machine with `python -m agnusmail.apps.role_key generate <secret> <cert>` and copy only the certificate. Unset: those addresses answer `550`. |
 | `INBOUND_TLS_CERT_FILE` / `INBOUND_TLS_KEY_FILE` | — | PEM; required outside `local`. |
 | `INBOUND_RSPAMD_URL` | — | `http://host:11333`, internal network; required outside `local`. |

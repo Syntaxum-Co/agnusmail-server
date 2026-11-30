@@ -7,7 +7,8 @@ Create Date: 2026-11-30
 - role_keys: public certificates of the operator keys (protocol v1 §9.5), kept forever.
 - role_messages: mail to abuse@, legal@, contact@, postmaster@, security@ and privacy@
   on the service domain, encrypted on arrival to the operator key (ciphertext only),
-  with the date it may be purged.
+  with the date it may be purged, the antispam verdict and when the operator's reader
+  acknowledged it.
 """
 
 from collections.abc import Sequence
@@ -58,6 +59,8 @@ def upgrade() -> None:
         sa.Column("size", sa.Integer(), nullable=False),
         sa.Column("received_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("retain_until", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("spam", sa.Boolean(), nullable=False),
+        sa.Column("acknowledged_at", sa.DateTime(timezone=True), nullable=True),
         sa.CheckConstraint(
             f"mailbox IN ({MAILBOXES})", name=op.f("ck_role_messages_mailbox_valid")
         ),

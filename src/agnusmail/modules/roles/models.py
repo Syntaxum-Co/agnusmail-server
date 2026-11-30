@@ -6,13 +6,16 @@
   stored message names a known key.
 - ``role_messages``: one received message per role mailbox, ``pkesk || body`` being an
   OpenPGP message only the operator key opens, signed inside by the gateway key (§9).
-  ``retain_until`` comes from ``rules.RETENTION`` at arrival.
+  ``retain_until`` comes from ``rules.RETENTION`` at arrival; ``spam`` is the antispam
+  verdict (role mail is accepted even when Rspamd would reject it, within limits: abuse
+  reports quote spam); ``acknowledged_at`` is set by the operator's reader.
 """
 
 import uuid
 from datetime import UTC, datetime
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -72,6 +75,8 @@ class RoleMessage(Base):
     size: Mapped[int] = mapped_column(Integer, nullable=False)
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     retain_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    spam: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (
         CheckConstraint(f"mailbox IN ({MAILBOX_LIST})", name="mailbox_valid"),

@@ -600,9 +600,50 @@ policy must say so.
   `body` (SEIPDv2): `pkesk || body` is the OpenPGP message. The server cannot open it.
 - **Atomicity:** users' copies and role copies of one transaction are stored together or
   not at all (`451`, the sender retries).
+- **Spam:** abuse reports quote the spam they report, so when **every** recipient of a
+  transaction is a role mailbox, an antispam `reject` is accepted and stored with
+  `spam = true` (and `X-Spam: Yes` inside the ciphertext), up to
+  `inbound_role_spam_per_ip_per_hour` (default 10) per client IP; beyond it, `550` as
+  usual. A transaction with any user recipient is never relaxed. Greylisting and soft
+  rejects stay temporary (`451`).
+- **From Agnusmail users:** the outbound route (§10.1) accepts exactly these addresses
+  although they are on the service's domain (not E2EE, as for any external recipient);
+  the delivery reaches the inbound gateway like any other sender. The secure portal
+  never sends to them.
 - **Retention:** `retain_until` is set on arrival: `legal` five years; `abuse`,
   `postmaster`, `security` one year; `contact`, `privacy` 180 days.
 - §9.4 applies unchanged: nothing in clear persists, proven with role recipients too.
+- **Purge:** the worker's `roles.purge` (daily) deletes messages past `retain_until`.
+
+#### 9.5.1 The operator's reader
+
+The reader runs on the operator's machine with the operator key and opens the messages
+there. It has no account, wallet or cookie; it proves the key:
+
+1. `POST /v1/roles/challenge` → `{nonce}` (single use, 5 minutes; per-IP limited).
+2. It signs, with the operator key's signing subkey, a v6 binary detached signature over
+   the UTF-8 text (lines joined by `\n`, no trailing newline):
+
+   ```text
+   Agnusmail role mailboxes
+   Service: <siwe_domain>
+   Key: <operator key fingerprint>
+   Nonce: <nonce>
+   ```
+
+3. `POST /v1/roles/token` `{key_fingerprint, nonce, signature}` (base64) → `{token,
+   expires_in}`: a bearer token for 15 minutes, for any certificate in `role_keys`
+   (an expired one still reads what was encrypted to it). Redis keeps only its SHA-256.
+4. With `Authorization: Bearer <token>`:
+   - `GET /v1/roles/messages?pending=true&mailbox=&limit=50&offset=0` → metadata, oldest
+     first: `id, mailbox, key_fingerprint, size, spam, received_at, retain_until,
+     acknowledged_at`. `pending=false` includes acknowledged messages.
+   - `GET /v1/roles/messages/{id}` → the same plus `pkesk` and `body` (base64). The
+     OpenPGP message is `pkesk || body`; the reader verifies the gateway's signature
+     against `GET /v1/gateway/keys`, as a client does (§9).
+   - `POST /v1/roles/messages/{id}/ack` → sets `acknowledged_at` once (idempotent).
+
+A user session gives no access to these routes (`401`).
 
 ## 10. Conventional outbound SMTP — not end-to-end encrypted
 

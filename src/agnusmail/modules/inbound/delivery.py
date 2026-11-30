@@ -242,6 +242,7 @@ class Arrival:
     # "Name: value" line already folded; and field names to drop from the message.
     annotations: tuple[bytes, ...] = ()
     strip: frozenset[str] = frozenset()
+    spam: bool = False  # the antispam verdict (stored as metadata for role mail only)
 
     def for_recipient(self, address: str) -> bytes:
         """Trace headers (RFC 5321 §4.4), the gateway's fields, then the message. All of

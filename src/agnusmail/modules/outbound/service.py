@@ -88,7 +88,14 @@ class SentCopy:
     body: bytes
 
 
-def parse_recipients(addresses: list[str], mail_domain: str, maximum: int) -> list[str]:
+def parse_recipients(
+    addresses: list[str], mail_domain: str, maximum: int, *, allow_roles: bool = False
+) -> list[str]:
+    """``allow_roles``: the operator role mailboxes (``abuse@``… of the service, spec
+    §9.5) are accepted although internal: they are not E2EE and receive through the
+    inbound gateway like any external sender's mail."""
+    from agnusmail.modules.roles.rules import role_of
+
     if not 1 <= len(addresses) <= maximum:
         raise OutboundRecipientInvalidError(f"between 1 and {maximum} recipients")
     normalized: list[str] = []
@@ -98,7 +105,9 @@ def parse_recipients(addresses: list[str], mail_domain: str, maximum: int) -> li
             value = normalize_recipient(address)
         except InvalidRecipientError as exc:
             raise OutboundRecipientInvalidError(str(exc)) from exc
-        if is_internal(value, mail_domain):
+        if is_internal(value, mail_domain) and not (
+            allow_roles and role_of(value, mail_domain) is not None
+        ):
             raise RecipientInternalError()
         if value.lower() in seen:
             raise OutboundRecipientInvalidError("duplicate recipient")

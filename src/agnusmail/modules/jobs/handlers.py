@@ -157,6 +157,20 @@ def evaluate_abuse(ctx: JobContext, _payload: Mapping[str, Any]) -> None:
     log.info("abuse_evaluated", accounts=len(senders), restricted=restricted)
 
 
+def purge_role_mail(ctx: JobContext, _payload: Mapping[str, Any]) -> None:
+    """Operator role mailboxes (spec §9.5): delete what passed its retention date."""
+    from sqlalchemy import CursorResult, delete
+
+    from agnusmail.modules.roles.models import RoleMessage
+
+    with ctx.factory() as session, session.begin():
+        result: CursorResult[Any] = session.execute(  # type: ignore[assignment]
+            delete(RoleMessage).where(RoleMessage.retain_until <= datetime.now(UTC))
+        )
+        removed = int(result.rowcount or 0)
+    log.info("role_mail_purged", removed=removed)
+
+
 JOBS: tuple[JobSpec, ...] = (
     # A broken chain needs a human, not retries.
     JobSpec("audit.verify", verify_audit_chains, max_attempts=1),
@@ -168,6 +182,7 @@ JOBS: tuple[JobSpec, ...] = (
     JobSpec("portal.purge", purge_portal, max_attempts=3),
     JobSpec("usage.recompute", recompute_usage, max_attempts=3),
     JobSpec("abuse.evaluate", evaluate_abuse, max_attempts=3),
+    JobSpec("roles.purge", purge_role_mail, max_attempts=3),
 )
 REGISTRY = JobRegistry(list(JOBS))
 
@@ -188,4 +203,5 @@ SCHEDULE = (
     Periodic("portal.purge", PURGE_INTERVAL),
     Periodic("usage.recompute", timedelta(days=1)),
     Periodic("abuse.evaluate", PURGE_INTERVAL),
+    Periodic("roles.purge", timedelta(days=1)),
 )

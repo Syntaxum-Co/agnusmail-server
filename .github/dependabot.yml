@@ -12,6 +12,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # CodeQL refuses to run when init and analyze differ, so they move together.
+    groups:
+      codeql-action:
+        patterns:
+          - "github/codeql-action*"
   - package-ecosystem: docker
     directory: /docker
     schedule:

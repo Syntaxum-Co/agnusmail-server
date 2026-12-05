@@ -24,7 +24,7 @@ dependencies = [
     # OpenPGP (RFC 9580 + RFC 9980 PQC) via Sequoia: parse/validate device certificates,
     # verify public signatures, encrypt to public keys (never decrypts user data).
     # Pinned exactly: pre-1.0 API; upgrades are reviewed.
-    "pysequoia==0.1.35",
+    "pysequoia==0.1.36",
     # WebAuthn/passkeys: registration and assertion verification, no own crypto.
     "webauthn>=3.0.1,<4",
     # S3-compatible object storage for encrypted attachments. Only presigned URLs, HEAD

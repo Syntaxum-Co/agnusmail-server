@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = "==3.13.*"
 
 [[package]]
@@ -64,7 +64,7 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "pydantic", specifier = ">=2.9" },
     { name = "pydantic-settings", specifier = ">=2.6" },
-    { name = "pysequoia", specifier = "==0.1.35" },
+    { name = "pysequoia", specifier = "==0.1.36" },
     { name = "pytest", marker = "extra == 'testing'", specifier = ">=8.3" },
     { name = "redis", specifier = ">=5.2" },
     { name = "sqlalchemy", specifier = ">=2.0.36" },
@@ -1386,25 +1386,25 @@ wheels = [
 
 [[package]]
 name = "pysequoia"
-version = "0.1.35"
+version = "0.1.36"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/85/8f/d3971580b1d987ef203e7c8bc6511a8ea2894e42a02b5174855221701965/pysequoia-0.1.35.tar.gz", hash = "sha256:9b697b7acbab9485a7a8cfa130f87f63f8e4a1d654ee88305b197e1cbae13dca", size = 309025, upload-time = "2026-08-30T11:42:10.387Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d7/68/0b4d4cd3a139ae8895cf88ed3f891447a5e4af09e8aad18585dce6764d58/pysequoia-0.1.36.tar.gz", hash = "sha256:3e3f8d1e003cec0bf7b437d69f659c3d4ae784ac28b059580ef87fb56e8009d9", size = 313129, upload-time = "2026-11-02T15:49:44.931Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/5c/aa/efc3e04fb23295cf381b4792349476a12b57418efa87d825d6fb9bb26438/pysequoia-0.1.35-cp313-cp313-macosx_10_12_x86_64.whl", hash = "sha256:21587eb9a27270af0dc52afce07792e719b73e768212dd578379cae165b9fa62", size = 2889263, upload-time = "2026-08-30T11:40:15.123Z" },
-    { url = "https://files.pythonhosted.org/packages/aa/fc/18208e5307758623ecd36622b7a02497dd9bd2fc490a77a270c85f3922e8/pysequoia-0.1.35-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:ba298682351e8efb34c349f0455ac48b01c0a43317d06cdb941c7d25ea2325d6", size = 2815527, upload-time = "2026-08-30T11:40:16.609Z" },
-    { url = "https://files.pythonhosted.org/packages/60/42/772af77ca8a8580cbbff072167257a7588ba86a7211719995af742d816f7/pysequoia-0.1.35-cp313-cp313-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:f8a9ae83b602f539b41329fbfddfbb0b0cd82a46c98118e89c0fb6c021269ddb", size = 3239916, upload-time = "2026-08-30T11:40:18.3Z" },
-    { url = "https://files.pythonhosted.org/packages/b5/1f/7ad6687013cfa1ba12196e062add79593a7eb09cc453cbcae15456fcc6d4/pysequoia-0.1.35-cp313-cp313-manylinux_2_17_armv7l.manylinux2014_armv7l.whl", hash = "sha256:227c1b3f6f2d752aef60a75e6394b9b10aac3630a5bee3079996788be45b0c30", size = 3228790, upload-time = "2026-08-30T11:40:19.674Z" },
-    { url = "https://files.pythonhosted.org/packages/39/5e/13db1e142d50d44b90355d5c2308edbaf3d6be3451d866fa8e1dc236933c/pysequoia-0.1.35-cp313-cp313-manylinux_2_17_ppc64le.manylinux2014_ppc64le.whl", hash = "sha256:6d6a9789511d6ab0a0f29d5f4132843b22ecce2bf2a4ffbe579a2f4a1a630891", size = 3614952, upload-time = "2026-08-30T11:40:21.352Z" },
-    { url = "https://files.pythonhosted.org/packages/69/cf/3678f60597517b083ef6981090e9310bdd39bb114f11ad7bbaa42e8c4a2e/pysequoia-0.1.35-cp313-cp313-manylinux_2_17_s390x.manylinux2014_s390x.whl", hash = "sha256:89dd44b07317dd59df86556f4f6bfe35f52ce0e1c0e6297144ed305d63978c96", size = 3226326, upload-time = "2026-08-30T11:40:23.221Z" },
-    { url = "https://files.pythonhosted.org/packages/b1/7f/59c4fe4552a23b3474971f2eab73ac70ad02054a8af58fa70c078eefbb8c/pysequoia-0.1.35-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:deff1863bceb2f883a14bf3f8b3bf65a8943dd87ca18221311241332f5465f9c", size = 3120806, upload-time = "2026-08-30T11:40:25.137Z" },
-    { url = "https://files.pythonhosted.org/packages/30/c3/abfff403552b4c19cb128af6526464175d8dddabb31ad10a1018d96869df/pysequoia-0.1.35-cp313-cp313-manylinux_2_5_i686.manylinux1_i686.whl", hash = "sha256:9f65a950ed54a36e4cd0230719588a90c649cc8a3af5e201c83d7013a4a7da63", size = 3646451, upload-time = "2026-08-30T11:40:27.039Z" },
-    { url = "https://files.pythonhosted.org/packages/ec/e9/73553ee777ab95bb5945a296b3abf9c270db50c61d44263d79a32f1265f1/pysequoia-0.1.35-cp313-cp313-musllinux_1_2_aarch64.whl", hash = "sha256:785303e57747e333b3889087dc7a5e386acc55d762c68eb460288fb233b87e91", size = 3424492, upload-time = "2026-08-30T11:40:28.696Z" },
-    { url = "https://files.pythonhosted.org/packages/d7/43/4b2d1d9e6eb6421a8cb902540915ad4195ead810aca7f07a0f4bde714833/pysequoia-0.1.35-cp313-cp313-musllinux_1_2_armv7l.whl", hash = "sha256:74e74fe79a87b19e1362d43efd70388eed31194e651c6968f0be8d1c6a09c026", size = 3500556, upload-time = "2026-08-30T11:40:30.451Z" },
-    { url = "https://files.pythonhosted.org/packages/db/64/6688c96ec46ece63ac5495c46bb303a526a6e118746a3714ed63a8691c74/pysequoia-0.1.35-cp313-cp313-musllinux_1_2_i686.whl", hash = "sha256:81b67262a438be931b9e3e165c488da337943fb98b3cd466710cd8233d04e205", size = 3656988, upload-time = "2026-08-30T11:40:31.951Z" },
-    { url = "https://files.pythonhosted.org/packages/88/3c/b1a2f3cdc1e4dbf7b94a54f5734490c0575a542ae1dde33ac992af8d5cd1/pysequoia-0.1.35-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:08c1bd28d7ac49947c1fc7224c6e1f5dd39e93ea72e377784c751a291bc77ee1", size = 3466425, upload-time = "2026-08-30T11:40:34.017Z" },
-    { url = "https://files.pythonhosted.org/packages/89/90/afb0cc61af66ca719482fb5cf56dd2af819e2bded8bb49604cb2a99e40ba/pysequoia-0.1.35-cp313-cp313-win32.whl", hash = "sha256:c2fa0fef35fe377fa7372894628d97021c8ab8730a70cdf25669580e3890c1cb", size = 2556706, upload-time = "2026-08-30T11:40:36.08Z" },
-    { url = "https://files.pythonhosted.org/packages/7a/3e/e9e05e9b697fa5d8d3a51d7c9e6e6792526c85e4482ea70c999827778c80/pysequoia-0.1.35-cp313-cp313-win_amd64.whl", hash = "sha256:f51c3ea4cb12ed831a0241f6a30013812ddfbf2b01ac3edd1dfb011c1c9b8a14", size = 2676193, upload-time = "2026-08-30T11:40:37.519Z" },
-    { url = "https://files.pythonhosted.org/packages/f7/76/d54fda9f3e2e4ab0f3a16cca1b2c78884ad856119ee2e65098a1de29e95f/pysequoia-0.1.35-cp313-cp313-win_arm64.whl", hash = "sha256:c1bf86ddb3b066468e23f2790c4e2081c9552d76aebc56c93d7c143afd584ca3", size = 2592047, upload-time = "2026-08-30T11:40:38.92Z" },
+    { url = "https://files.pythonhosted.org/packages/8b/7e/394f5f59e8e0585b3be4bf91192c4efd2c7100b251206fe4993cdba6fb2f/pysequoia-0.1.36-cp313-cp313-macosx_10_12_x86_64.whl", hash = "sha256:b8fa0cf1af8c4553b7e0e53665fb23bf818cfc6900ab3e504ac7bedc4838e253", size = 3067181, upload-time = "2026-11-02T15:47:12.217Z" },
+    { url = "https://files.pythonhosted.org/packages/65/4d/3e9b01fd61d1708d947deb04f7d31caf3da4b918dfbf3c70538de4dabab5/pysequoia-0.1.36-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:3fa3c179f27d6c7fe784f72e4a974962c5fb8353d6f763c34e5f36e70eed54ad", size = 2984122, upload-time = "2026-11-02T15:47:13.931Z" },
+    { url = "https://files.pythonhosted.org/packages/50/de/72b661148d45558237ebc61db3d92a93cc73f85ad90d51165d2da3b92719/pysequoia-0.1.36-cp313-cp313-manylinux1_i686.manylinux_2_5_i686.whl", hash = "sha256:1d558f21fa7b8a38915f8eb4808c5c772eb31cf503360024ac0b1538fb3ee1f6", size = 3903031, upload-time = "2026-11-02T15:47:15.583Z" },
+    { url = "https://files.pythonhosted.org/packages/76/80/d2170cb5d7d26bacb2b47445da76f6097a238e0c01c4a8a9eccee714eb5b/pysequoia-0.1.36-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:dec76788b56243843af05b22e6f8b542d577da153765607be9bce29b041f1863", size = 3406861, upload-time = "2026-11-02T15:47:17.185Z" },
+    { url = "https://files.pythonhosted.org/packages/f5/e7/47e3307fbe5b6c363d63713465ff9286117e9cd0550b570204f8005ee2e0/pysequoia-0.1.36-cp313-cp313-manylinux2014_armv7l.manylinux_2_17_armv7l.whl", hash = "sha256:2095686092ff1d4c122fd6c8af5dc0038682f06ab83172bd4f8d336268a652d0", size = 3475076, upload-time = "2026-11-02T15:47:18.898Z" },
+    { url = "https://files.pythonhosted.org/packages/48/b1/3aef381f8e9088360167a6b4497f71d3680cbb77fa1c6c7c64cae861c14c/pysequoia-0.1.36-cp313-cp313-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:f0c355ee9636e3f6c9d56fed269a8a1ff2ada828ef88f7498f711ecec4a00cd8", size = 3812512, upload-time = "2026-11-02T15:47:20.442Z" },
+    { url = "https://files.pythonhosted.org/packages/47/9f/d7bfb941565b6d31018b74245ef1a65ddcb8e29739fdde0ce4a9b506afd4/pysequoia-0.1.36-cp313-cp313-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:61941587546191a50bef545a0ce365ee684e6c158765367af95905d2232f848b", size = 3496755, upload-time = "2026-11-02T15:47:22.064Z" },
+    { url = "https://files.pythonhosted.org/packages/a5/45/52b21c63662f17a7acf6166bedad8bf03025a04a1827e2a45beef8d77891/pysequoia-0.1.36-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:188c0425ac0aeaa69dc2295300cbdf71840bbf78b8fc5198d6a8629bcdcf0779", size = 3349995, upload-time = "2026-11-02T15:47:23.546Z" },
+    { url = "https://files.pythonhosted.org/packages/82/08/f3b9d447a79dcc3a5607624c5f4f79f5727e615cc90a84bc0c2945377c61/pysequoia-0.1.36-cp313-cp313-musllinux_1_2_aarch64.whl", hash = "sha256:6302dda6acf0f4d99dedfbdd156cb9fc69555e1d876bc6d931359bf07d6a5118", size = 3588826, upload-time = "2026-11-02T15:47:25.238Z" },
+    { url = "https://files.pythonhosted.org/packages/35/5d/c8a2b40df8255608cf6760b72d99b6311d46294b1a6f00506472a0696198/pysequoia-0.1.36-cp313-cp313-musllinux_1_2_armv7l.whl", hash = "sha256:c1af2a5898c7e7481d6ee0d5a65e63774cede76eb37a03d74c1b2f61d94fa494", size = 3757934, upload-time = "2026-11-02T15:47:26.797Z" },
+    { url = "https://files.pythonhosted.org/packages/d4/ac/50a8bb5035543792e1ed4fbb4f71a2d815e34176ebfaf2f4448706a44cbe/pysequoia-0.1.36-cp313-cp313-musllinux_1_2_i686.whl", hash = "sha256:ffaf656607e9d2db2d4a32d3b97c1b0d239d1a7f69cc68bd06d6a37abd8a57c6", size = 3904059, upload-time = "2026-11-02T15:47:29.531Z" },
+    { url = "https://files.pythonhosted.org/packages/ae/0d/36401d5960d582565be491c7f5215a923e2f257ce6995d83708f80692f72/pysequoia-0.1.36-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:7d26f1195baccdad08934c7a8b0effdf9840aba8bd3ed7e39c32a914fe414950", size = 3720824, upload-time = "2026-11-02T15:47:31.089Z" },
+    { url = "https://files.pythonhosted.org/packages/60/b5/8a651f73fd5d80d89772bc9c77f69bb9216fce38002f33b286a05b848074/pysequoia-0.1.36-cp313-cp313-win32.whl", hash = "sha256:cfb2be6fd0fa990273f5777bddb3d08b72c1f04136a3b7737c6822f66b703393", size = 2726603, upload-time = "2026-11-02T15:47:32.838Z" },
+    { url = "https://files.pythonhosted.org/packages/df/ec/02999e44340dfe441732119d953319cb697bcaeafd95ec3622944007a5b8/pysequoia-0.1.36-cp313-cp313-win_amd64.whl", hash = "sha256:b36a94019b0ea7cdc7b719ce793a18f81ec20bffbdcbf30ff49da182da7f539d", size = 2869849, upload-time = "2026-11-02T15:47:34.669Z" },
+    { url = "https://files.pythonhosted.org/packages/42/ec/3680257b4108649e9b59b1ab2f7276ec062e10e1319a72c3bbbf7d3b6243/pysequoia-0.1.36-cp313-cp313-win_arm64.whl", hash = "sha256:25cd1bfbec83d5583e4c33eddd37e08bb87ea5fbef93411c2a1dc5edc13d4af2", size = 2703110, upload-time = "2026-11-02T15:47:36.324Z" },
 ]
 
 [[package]]

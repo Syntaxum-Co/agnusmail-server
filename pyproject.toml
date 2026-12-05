@@ -29,7 +29,7 @@ dependencies = [
     "webauthn>=3.0.1,<4",
     # S3-compatible object storage for encrypted attachments. Only presigned URLs, HEAD
     # and DELETE are used.
-    "boto3==1.43.118",
+    "boto3==1.44.17",
     # Inbound SMTP gateway: in-memory SMTP server, no spool.
     # 1.4.6 fixes SMTP smuggling (CVE-2024-27305) and STARTTLS injection (CVE-2024-34083).
     "aiosmtpd==1.4.6",
